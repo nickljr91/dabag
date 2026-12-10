@@ -1,6 +1,6 @@
 # DaBag
 
-A bag window for **WoW: Forever** (client 1.60.1, interface 16001) where each bag can be reserved for one kind of item.
+A bag window for **WoW: Forever** (client 1.60.1, interface 16001) that sorts your bags by category when you press **Sort**.
 
 ## Install
 
@@ -10,33 +10,26 @@ A bag window for **WoW: Forever** (client 1.60.1, interface 16001) where each ba
 
 ## Launch and go
 
-Bags are pre-assigned the first time a character logs in. Press **B**, then **Sort**.
+Press **B**, then **Sort**. Items are laid out from the first backpack slot onward, grouped in this order:
 
-| Bag | Holds |
-|---|---|
-| Backpack | Anything: quest items, odds and ends, overflow |
-| Bag 1 | Gear |
-| Bag 2 | Potions & Food |
-| Bag 3 | Trade Goods |
-| Bag 4 | Junk |
+Gear > Potions & Food > Trade Goods > Quest Items > your own categories > Other > Junk
 
-To change one, click **Bags**, click the bag's name and pick something else. Options > "Reset bags to the default layout" puts it back.
+Empty slots end up at the end. Nothing moves until you press Sort.
 
 ## Views
 
 | Button | Shows |
 |---|---|
 | All | Every slot in one grid |
-| Bags | One section per bag, with its assignment |
+| Bags | One section per bag |
 | Categories | Items grouped by category, wherever they are stored |
 | Show bank | The saved copy of your bank, in any of the three views |
 
 ## Good to know
 
-- **Automatic sorting** is on: new loot is filed into its bag about half a second after you pick it up. It waits while you are in combat, holding an item, or at a merchant, mailbox, trade, auction house or bank. Turn it off under Options.
+- **Sorting is manual only:** press **Sort** or type `/dab sort`. Looting never triggers it.
 - **Bank:** open your bank once; after that it is viewable anywhere. It is view-only. Use the normal bank window to move bank items.
 - **Wrong category?** Alt+left-click an item and choose where it belongs. You can create your own categories there too.
-- **Don't sort this bag** leaves a bag completely alone.
 - Quivers, profession bags, the reagent bag and the keyring are shown but never sorted.
 - Options: columns, window size, delete categories, view another character's bank.
 - Commands: `/dab`, `/dab sort`, `/dab bank`, `/dab reset`.

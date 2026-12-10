@@ -1,6 +1,5 @@
 local ADDON, ns = ...
 
-ns.LOCKED = "__locked" -- bag assignment meaning "never move anything in or out of this bag"
 ns.KEYRING = -1
 
 local BUILTIN_FIRST = {
@@ -14,7 +13,7 @@ local BUILTIN_LAST = {
 	{ key = "junk", name = "Junk" },
 }
 
-local DEFAULTS = { autoSort = true, view = "bags", columns = 10, bankColumns = 14, scale = 1 }
+local DEFAULTS = { view = "bags", columns = 10, bankColumns = 14, scale = 1 }
 
 function ns.Print(msg)
 	print("|cff66ccffDaBag|r: " .. tostring(msg))
@@ -107,34 +106,13 @@ function ns.BagName(bag)
 	return C_Container.GetBagName(bag) or ("Bag " .. bag)
 end
 
--- Only ordinary bags can be given a category. Quivers, profession bags, the reagent bag
+-- Only ordinary bags are sorted. Quivers, profession bags, the reagent bag
 -- and the keyring only accept certain items, so the sorter leaves them alone.
 function ns.IsSortableBag(bag)
 	if bag < 0 or bag > (NUM_BAG_SLOTS or 4) then return false end
 	if bag == 0 then return true end
 	local _, family = C_Container.GetContainerNumFreeSlots(bag)
 	return (family or 0) == 0
-end
-
--- nil = anything, ns.LOCKED = don't sort, otherwise a category key.
-function ns.GetBagCat(bag)
-	local v = ns.char.bagCat[bag]
-	if v == ns.LOCKED then return v end
-	if v and ns.CatName(v) then return v end
-end
-
--- Starting layout for a new character. The backpack stays open for quest items, odds and
--- ends and overflow, so freshly looted items always have somewhere to land.
-local DEFAULT_BAGS = { [1] = "gear", [2] = "consumable", [3] = "trade", [4] = "junk" }
-
-function ns.ApplyDefaultBags()
-	ns.char.bagCat = {}
-	for bag, cat in pairs(DEFAULT_BAGS) do ns.char.bagCat[bag] = cat end
-end
-
-function ns.SetBagCat(bag, value)
-	ns.char.bagCat[bag] = value
-	ns.QueueAutoSort()
 end
 
 ---------------------------------------------------------------------------
@@ -196,10 +174,9 @@ local function InitDB()
 	ns.charKey = guid
 	ns.char = db.chars[guid]
 	ns.char.name = UnitName("player")
-	if not ns.char.bagCat then
-		ns.ApplyDefaultBags()
-		ns.Print("Bags are set up: gear, potions & food, trade goods and junk each have a bag. New items are filed automatically; click a bag's name to change what it holds.")
-	end
+	-- Left over from versions with automatic sorting and per-bag categories.
+	db.autoSort = nil
+	ns.char.bagCat = nil
 end
 
 local refreshQueued
@@ -212,41 +189,8 @@ function ns.Refresh()
 	end)
 end
 
----------------------------------------------------------------------------
--- Automatic sorting
----------------------------------------------------------------------------
-
-local function Shown(name)
-	local f = _G[name]
-	return f and f.IsShown and f:IsShown()
-end
-
--- Moving items around while the player is selling, mailing, trading or banking would pull
--- things out from under the mouse, so automatic sorting waits until those windows close.
-local function AutoSortMustWait()
-	return InCombatLockdown() or CursorHasItem() or ns.bankOpen or Shown("MerchantFrame") or Shown("MailFrame")
-		or Shown("TradeFrame") or Shown("AuctionHouseFrame") or Shown("AuctionFrame")
-end
-
-local autoQueued
-function ns.QueueAutoSort()
-	if autoQueued or not ns.db or not ns.db.autoSort then return end
-	autoQueued = true
-	C_Timer.After(0.6, function()
-		autoQueued = false
-		if not ns.db.autoSort or ns.autoSortFailed or ns.IsSorting() or AutoSortMustWait() then return end
-		ns.StartSort(true)
-	end)
-end
-
-local AUTO_SORT_EVENTS = {
-	BAG_UPDATE_DELAYED = true, PLAYER_REGEN_ENABLED = true, MERCHANT_CLOSED = true, BANKFRAME_CLOSED = true,
-	MAIL_CLOSED = true, TRADE_CLOSED = true, AUCTION_HOUSE_CLOSED = true,
-}
-
 local frame = CreateFrame("Frame")
 local EVENTS = {
-	"MERCHANT_CLOSED", "MAIL_CLOSED", "TRADE_CLOSED", "AUCTION_HOUSE_CLOSED",
 	"PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "ITEM_LOCK_CHANGED", "BAG_CONTAINER_UPDATE",
 	"PLAYER_MONEY", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
 	"PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", "BANK_TABS_CHANGED", "PLAYER_REGEN_ENABLED",
@@ -262,7 +206,6 @@ frame:SetScript("OnEvent", function(_, event)
 		return
 	end
 	if not ns.db then return end
-	if AUTO_SORT_EVENTS[event] then ns.QueueAutoSort() end
 	if event == "BANKFRAME_OPENED" then
 		ns.bankOpen = true
 		ns.ScanBank()

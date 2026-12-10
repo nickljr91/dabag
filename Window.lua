@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local SIZE, GAP, PAD = 37, 4, 12
 local TOP, BOTTOM, HEADER_H = 86, 30, 20
 local MIN_WIDTH = 440
-local ANYTHING = "" -- menu value for "this bag takes anything"
+local ANYTHING = "" -- menu value for "no override, categorize automatically"
 
 local window, scroll, content, emptyText, footerLeft, footerRight, sortButton, bankButton, searchBox
 local viewButtons = {}
@@ -70,26 +70,6 @@ StaticPopupDialogs["DABAG_NEW_CATEGORY"] = {
 	end,
 }
 
--- Which category a bag holds. Opened by clicking a bag's header in the Bags view.
-local function BagMenu(owner, bag)
-	OpenMenu(owner, function(_, root)
-		root:CreateTitle(ns.BagName(bag) .. " holds:")
-		local function isSelected(value)
-			return (ns.char.bagCat[bag] or ANYTHING) == value
-		end
-		local function select(value)
-			ns.SetBagCat(bag, value ~= ANYTHING and value or nil)
-			ns.Refresh()
-		end
-		root:CreateRadio("Anything (overflow)", isSelected, select, ANYTHING)
-		for _, cat in ipairs(ns.GetCategories()) do
-			root:CreateRadio(cat.name .. " only", isSelected, select, cat.key)
-		end
-		root:CreateDivider()
-		root:CreateRadio("Don't sort this bag", isSelected, select, ns.LOCKED)
-	end)
-end
-
 -- Which category one particular item belongs to. Opened by Alt+left-click on an item.
 local function ItemMenu(owner, itemID, name)
 	OpenMenu(owner, function(_, root)
@@ -115,10 +95,6 @@ end
 local function OptionsMenu(owner)
 	OpenMenu(owner, function(_, root)
 		root:CreateTitle("DaBag")
-		root:CreateCheckbox("Sort automatically when bags change", function() return ns.db.autoSort end, function()
-			ns.db.autoSort = not ns.db.autoSort
-			ns.QueueAutoSort()
-		end)
 		local key = scope == "bank" and "bankColumns" or "columns"
 		local columns = root:CreateButton("Columns")
 		for _, n in ipairs({ 8, 10, 12, 14, 16, 18 }) do
@@ -145,10 +121,6 @@ local function OptionsMenu(owner)
 				end)
 			end
 		end
-		root:CreateButton("Reset bags to the default layout", function()
-			ns.ApplyDefaultBags()
-			ns.Refresh()
-		end)
 		root:CreateButton("Forget all per-item choices", function()
 			wipe(ns.db.itemCat)
 			ns.Refresh()
@@ -345,14 +317,6 @@ end
 -- Sections: what goes where for each view
 ---------------------------------------------------------------------------
 
-local function BagAssignmentText(bag)
-	if not ns.IsSortableBag(bag) then return "|cff888888special bag, not sorted|r" end
-	local cat = ns.GetBagCat(bag)
-	if cat == ns.LOCKED then return "|cffff8888not sorted|r  (click to change)" end
-	if cat then return "|cff66ff66" .. ns.CatName(cat) .. " only|r  (click to change)" end
-	return "|cffffffffanything|r  (click to change)"
-end
-
 local function BagSections(view)
 	local sections = {}
 	local bags = ns.DisplayBags()
@@ -375,13 +339,9 @@ local function BagSections(view)
 
 	if view == "bags" then
 		for _, bag in ipairs(bags) do
-			local sortable = ns.IsSortableBag(bag)
-			sections[#sections + 1] = {
-				title = ns.BagName(bag) .. "  -  " .. BagAssignmentText(bag),
-				buttons = live[bag],
-				tip = sortable and "Click to choose what this bag is for. Sort then moves matching items here." or nil,
-				onClick = sortable and function(self) BagMenu(self, bag) end or nil,
-			}
+			local title = ns.BagName(bag)
+			if not ns.IsSortableBag(bag) then title = title .. "  -  |cff888888special bag, not sorted|r" end
+			sections[#sections + 1] = { title = title, buttons = live[bag] }
 		end
 	elseif view == "cats" then
 		local catIndex, groups, empty = {}, {}, {}
@@ -667,8 +627,7 @@ local function BuildWindow()
 		end
 	end
 	viewButtons.all = MakeButton("All", 44, setView("all"), "Everything in one grid.")
-	viewButtons.bags = MakeButton("Bags", 52, setView("bags"),
-		"One section per bag. Click a bag's name to choose what it is for.")
+	viewButtons.bags = MakeButton("Bags", 52, setView("bags"), "One section per bag.")
 	viewButtons.cats = MakeButton("Categories", 84, setView("cats"),
 		"Items grouped by category, wherever they are stored.")
 	viewButtons.all:SetPoint("TOPLEFT", PAD, -34)
@@ -677,8 +636,8 @@ local function BuildWindow()
 
 	local options = MakeButton("Options", 62, function(self) OptionsMenu(self) end)
 	options:SetPoint("TOPRIGHT", -PAD, -34)
-	sortButton = MakeButton("Sort", 50, function() ns.StartSort(false) end,
-		"Move every item into the bag assigned to its category. Anything that doesn't fit goes to the 'anything' bags.")
+	sortButton = MakeButton("Sort", 50, function() ns.StartSort() end,
+		"Arrange your bags by category: gear, potions & food, trade goods, quest items, your own categories, other, then junk.")
 	sortButton:SetPoint("RIGHT", options, "LEFT", -2, 0)
 	bankButton = MakeButton("Show bank", 84, function()
 		scope = scope == "bank" and "bags" or "bank"

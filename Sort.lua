@@ -13,14 +13,12 @@ local function GetMaxStack(itemID)
 	return maxStack
 end
 
--- slots: every slot of every sortable bag, in bag order. bags: those bags with their category.
+-- Every slot of every sortable bag, in bag order.
 function ns.Snapshot()
-	local slots, bags, anyLocked = {}, {}, false
+	local slots, anyLocked = {}, false
 	for bag = 0, NUM_BAG_SLOTS or 4 do
 		local size = ns.BagSize(bag)
-		local cat = ns.GetBagCat(bag)
-		if size > 0 and ns.IsSortableBag(bag) and cat ~= ns.LOCKED then
-			bags[#bags + 1] = { bag = bag, cat = cat }
+		if size > 0 and ns.IsSortableBag(bag) then
 			for slot = 1, size do
 				local entry = { bag = bag, slot = slot }
 				local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -44,7 +42,7 @@ function ns.Snapshot()
 			end
 		end
 	end
-	return slots, bags, anyLocked
+	return slots, anyLocked
 end
 
 function ns.ItemBefore(a, b)
@@ -57,8 +55,9 @@ function ns.ItemBefore(a, b)
 	return a.link < b.link
 end
 
--- Returns target[slotIndex] = the item that should end up in that slot.
-function ns.BuildTarget(slots, bags)
+-- Returns target[slotIndex] = the item that should end up in that slot. Items are laid out
+-- from the first slot of the backpack onward, grouped by category; empty slots end up last.
+function ns.BuildTarget(slots)
 	local catIndex = {}
 	for i, c in ipairs(ns.GetCategories()) do catIndex[c.key] = i end
 
@@ -71,47 +70,8 @@ function ns.BuildTarget(slots, bags)
 	end
 	table.sort(items, ns.ItemBefore)
 
-	local bagSlots = {}
-	for i, s in ipairs(slots) do
-		bagSlots[s.bag] = bagSlots[s.bag] or {}
-		table.insert(bagSlots[s.bag], i)
-	end
-
-	-- Slots reserved for each category, and the slots of bags that take anything.
-	local catSlots, general = {}, {}
-	for _, b in ipairs(bags) do
-		local dest = general
-		if b.cat then
-			catSlots[b.cat] = catSlots[b.cat] or {}
-			dest = catSlots[b.cat]
-		end
-		for _, i in ipairs(bagSlots[b.bag] or {}) do dest[#dest + 1] = i end
-	end
-
-	-- Each item goes to its category's bag while there is room; the rest overflow.
-	local target, overflow, used = {}, {}, {}
-	for _, item in ipairs(items) do
-		local list = catSlots[item.cat]
-		local pos = (used[item.cat] or 0) + 1
-		if list and pos <= #list then
-			target[list[pos]] = item
-			used[item.cat] = pos
-		else
-			overflow[#overflow + 1] = item
-		end
-	end
-
-	-- Overflow fills the "anything" bags first, then spare room in the assigned bags.
-	local free = {}
-	for _, i in ipairs(general) do free[#free + 1] = i end
-	for _, b in ipairs(bags) do
-		if b.cat then
-			for _, i in ipairs(bagSlots[b.bag] or {}) do
-				if not target[i] then free[#free + 1] = i end
-			end
-		end
-	end
-	for k, item in ipairs(overflow) do target[free[k]] = item end
+	local target = {}
+	for i, item in ipairs(items) do target[i] = item end
 	return target
 end
 
@@ -175,26 +135,23 @@ function ns.ComputeMoves(slots, target)
 	return moves
 end
 
-local ticker, startedAt, movedAnything, quiet
+local ticker, startedAt, movedAnything
 
 local function Stop(message)
 	if ticker then ticker:Cancel() end
 	ticker = nil
-	if message and not quiet then ns.Print(message) end
+	if message then ns.Print(message) end
 	ns.Refresh()
 end
 
 local function Pass()
 	if GetTime() - startedAt > TIMEOUT then
-		-- Something keeps refusing to move. Don't let automatic sorting retry it forever.
-		if quiet then ns.Print("Automatic sorting is paused until you press Sort or reload.") end
-		ns.autoSortFailed = true
 		return Stop("Sorting stopped after " .. TIMEOUT .. " seconds without finishing. Press Sort again to continue.")
 	end
 	if CursorHasItem() then return end -- the player is holding something; wait
-	local slots, bags, anyLocked = ns.Snapshot()
+	local slots, anyLocked = ns.Snapshot()
 	if anyLocked then return end -- the server is still confirming the previous moves
-	local moves = ns.ComputeMoves(slots, ns.BuildTarget(slots, bags))
+	local moves = ns.ComputeMoves(slots, ns.BuildTarget(slots))
 	if #moves == 0 then
 		return Stop(movedAnything and "Bags sorted." or "Bags are already sorted.")
 	end
@@ -211,24 +168,15 @@ end
 -- believing it is still running, so nothing could ever start it again.
 local function SafePass()
 	local ok, err = pcall(Pass)
-	if not ok then
-		ns.autoSortFailed = true
-		quiet = false
-		Stop("Sorting hit an error and stopped: " .. tostring(err))
-	end
+	if not ok then Stop("Sorting hit an error and stopped: " .. tostring(err)) end
 end
 
--- auto: started by the addon after a bag change, so it stays silent in chat.
-function ns.StartSort(auto)
+-- Sorting only ever happens when the player asks for it (Sort button or /dab sort).
+function ns.StartSort()
 	if ticker then
-		if not auto then
-			quiet = false -- the player asked, so report how the running sort ends
-			ns.Print("Already sorting...")
-		end
+		ns.Print("Already sorting...")
 		return
 	end
-	quiet = auto and true or false
-	if not auto then ns.autoSortFailed = false end
 	if CursorHasItem() then ClearCursor() end
 	startedAt, movedAnything = GetTime(), false
 	joinBefore, joinStrikes = {}, {}
