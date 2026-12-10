@@ -12,7 +12,7 @@ A bag window for **WoW: Forever** (client 1.60.1, interface 16001) that sorts yo
 
 Press **B**, then **Sort**. Items are laid out from the first backpack slot onward, grouped in this order:
 
-Gear > Potions & Food > Trade Goods > Quest Items > your own categories > Other > Junk
+Gear > Potions & Food > Trade Goods > Quest Items > Other > Junk
 
 Empty slots end up at the end. Nothing moves until you press Sort.
 
@@ -29,7 +29,7 @@ Empty slots end up at the end. Nothing moves until you press Sort.
 
 - **Sorting is manual only:** press **Sort** or type `/dab sort`. Looting never triggers it.
 - **Bank:** open your bank once; after that it is viewable anywhere. It is view-only. Use the normal bank window to move bank items.
-- **Wrong category?** Alt+left-click an item and choose where it belongs. You can create your own categories there too.
+- **Wrong category?** Alt+left-click an item and choose where it belongs.
 - Quivers, profession bags, the reagent bag and the keyring are shown but never sorted.
-- Options: columns, window size, delete categories, view another character's bank.
+- Options: columns, window size, view another character's bank.
 - Commands: `/dab`, `/dab sort`, `/dab bank`, `/dab reset`.

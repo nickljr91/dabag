@@ -47,29 +47,6 @@ end
 -- Category menus
 ---------------------------------------------------------------------------
 
-StaticPopupDialogs["DABAG_NEW_CATEGORY"] = {
-	text = "Name of the new category:",
-	button1 = ACCEPT,
-	button2 = CANCEL,
-	hasEditBox = true,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-	OnAccept = function(self, data)
-		local box = self.EditBox or self.editBox or (self.GetEditBox and self:GetEditBox())
-		local key = box and ns.AddCategory(box:GetText())
-		if key and data and data.itemID then ns.db.itemCat[data.itemID] = key end
-		ns.Refresh()
-	end,
-	EditBoxOnEnterPressed = function(self)
-		local dialog = self:GetParent()
-		local key = ns.AddCategory(self:GetText())
-		if key and dialog.data and dialog.data.itemID then ns.db.itemCat[dialog.data.itemID] = key end
-		dialog:Hide()
-		ns.Refresh()
-	end,
-}
-
 -- Which category one particular item belongs to. Opened by Alt+left-click on an item.
 local function ItemMenu(owner, itemID, name)
 	OpenMenu(owner, function(_, root)
@@ -85,10 +62,6 @@ local function ItemMenu(owner, itemID, name)
 		for _, cat in ipairs(ns.GetCategories()) do
 			root:CreateRadio(cat.name, isSelected, select, cat.key)
 		end
-		root:CreateDivider()
-		root:CreateButton("New category...", function()
-			StaticPopup_Show("DABAG_NEW_CATEGORY", nil, nil, { itemID = itemID })
-		end)
 	end)
 end
 
@@ -111,16 +84,6 @@ local function OptionsMenu(owner)
 			end)
 		end
 		root:CreateDivider()
-		root:CreateButton("New category...", function() StaticPopup_Show("DABAG_NEW_CATEGORY") end)
-		if #ns.db.customCats > 0 then
-			local delete = root:CreateButton("Delete category")
-			for _, cat in ipairs(ns.db.customCats) do
-				delete:CreateButton(cat.name, function()
-					ns.DeleteCategory(cat.key)
-					ns.Refresh()
-				end)
-			end
-		end
 		root:CreateButton("Forget all per-item choices", function()
 			wipe(ns.db.itemCat)
 			ns.Refresh()
@@ -637,7 +600,7 @@ local function BuildWindow()
 	local options = MakeButton("Options", 62, function(self) OptionsMenu(self) end)
 	options:SetPoint("TOPRIGHT", -PAD, -34)
 	sortButton = MakeButton("Sort", 50, function() ns.StartSort() end,
-		"Arrange your bags by category: gear, potions & food, trade goods, quest items, your own categories, other, then junk.")
+		"Arrange your bags by category: gear, potions & food, trade goods, quest items, other, then junk.")
 	sortButton:SetPoint("RIGHT", options, "LEFT", -2, 0)
 	bankButton = MakeButton("Show bank", 84, function()
 		scope = scope == "bank" and "bags" or "bank"

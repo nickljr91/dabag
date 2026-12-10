@@ -2,13 +2,12 @@ local ADDON, ns = ...
 
 ns.KEYRING = -1
 
-local BUILTIN_FIRST = {
+-- Sort order of the categories.
+local CATEGORIES = {
 	{ key = "gear", name = "Gear" },
 	{ key = "consumable", name = "Potions & Food" },
 	{ key = "trade", name = "Trade Goods" },
 	{ key = "quest", name = "Quest Items" },
-}
-local BUILTIN_LAST = {
 	{ key = "misc", name = "Other" },
 	{ key = "junk", name = "Junk" },
 }
@@ -23,41 +22,13 @@ end
 -- Categories
 ---------------------------------------------------------------------------
 
--- Ordered list: built-in, then the player's own, then Other and Junk.
 function ns.GetCategories()
-	local list = {}
-	for _, c in ipairs(BUILTIN_FIRST) do list[#list + 1] = c end
-	for _, c in ipairs(ns.db.customCats) do list[#list + 1] = c end
-	for _, c in ipairs(BUILTIN_LAST) do list[#list + 1] = c end
-	return list
+	return CATEGORIES
 end
 
 function ns.CatName(key)
-	for _, c in ipairs(ns.GetCategories()) do
+	for _, c in ipairs(CATEGORIES) do
 		if c.key == key then return c.name end
-	end
-end
-
-function ns.AddCategory(name)
-	name = strtrim(name or "")
-	if name == "" then return end
-	for _, c in ipairs(ns.GetCategories()) do
-		if c.name:lower() == name:lower() then return c.key end
-	end
-	local key = "custom:" .. name:lower()
-	table.insert(ns.db.customCats, { key = key, name = name })
-	return key
-end
-
-function ns.DeleteCategory(key)
-	for i, c in ipairs(ns.db.customCats) do
-		if c.key == key then
-			table.remove(ns.db.customCats, i)
-			break
-		end
-	end
-	for id, k in pairs(ns.db.itemCat) do
-		if k == key then ns.db.itemCat[id] = nil end
 	end
 end
 
@@ -165,7 +136,11 @@ local function InitDB()
 		if db[k] == nil then db[k] = v end
 	end
 	db.itemCat = db.itemCat or {}
-	db.customCats = db.customCats or {}
+	-- Player-made categories are gone; drop them and any item filed under one.
+	db.customCats = nil
+	for id, key in pairs(db.itemCat) do
+		if not ns.CatName(key) then db.itemCat[id] = nil end
+	end
 	db.chars = db.chars or {}
 	ns.db = db
 
